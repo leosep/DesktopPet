@@ -1,0 +1,24 @@
+# Build output
+bin/
+obj/
+artifacts/
+dist/
+
+# IDE files
+.vs/
+.idea/
+*.user
+*.suo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs and temporary captures
+*.log
+/preview.png
+/screen*.png
+/crop*.png
+/window.png
+/click.png
+/gato.png
