@@ -34,14 +34,36 @@ The app is ad-hoc signed, not notarized. It has no Apple Developer ID
 signature, so Gatekeeper may warn the first time it is opened. This is expected
 without an Apple Developer account.
 
-## Gatekeeper
+## Gatekeeper and forced installation
 
-If macOS blocks the app after downloading it, either right-click the app and
-choose **Open**, or remove the quarantine attribute:
+The app is not notarized, so macOS may say that the developer cannot be
+verified or that the app is damaged. Unzip it first, then force a local ad-hoc
+signature:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Desktop Pet.app"
+cd "dist"
+xattr -cr "Desktop Pet.app"
+chmod +x "Desktop Pet.app/Contents/MacOS/DesktopPet"
+codesign --force --deep --sign - "Desktop Pet.app"
+open "Desktop Pet.app"
 ```
+
+If the app is in `/Applications`, use
+`/Applications/Desktop Pet.app` in the commands above.
+
+You can also try to open the app once and then allow it from
+**System Settings → Privacy & Security → Open Anyway**.
+
+As a last resort only, Gatekeeper can be disabled temporarily:
+
+```bash
+sudo spctl --master-disable
+# open the app, then re-enable it
+sudo spctl --master-enable
+```
+
+Disabling Gatekeeper lowers system security. Prefer the `xattr`/`codesign`
+commands or the **Open Anyway** button.
 
 ## No Dock icon
 

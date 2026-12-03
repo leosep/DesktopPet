@@ -29,13 +29,15 @@ The macOS downloads are self-contained application bundles and do not require
 the .NET runtime on the destination Mac.
 
 The macOS zip contains `Desktop Pet.app`, `Install.command`, and a short
-`README.txt`. `Install.command` removes the quarantine flag, applies a local
-ad-hoc signature with the macOS `codesign` tool, and opens the app. This works
-without an Apple Developer account. You can also run the commands manually:
+`README.txt`. `Install.command` removes the quarantine flag, restores the
+executable permission, applies a local ad-hoc signature with the macOS
+`codesign` tool, and opens the app. This works without an Apple Developer
+account. You can also run the commands manually:
 
 ```bash
 cd ~/Downloads/Desktop-Pet-osx-arm64   # or the folder where you unzipped it
-xattr -dr com.apple.quarantine "Desktop Pet.app"
+xattr -cr "Desktop Pet.app"
+chmod +x "Desktop Pet.app/Contents/MacOS/DesktopPet"
 codesign --force --deep --sign - "Desktop Pet.app"
 open "Desktop Pet.app"
 ```
@@ -45,24 +47,91 @@ open "Desktop Pet.app"
 The Windows executable is not code-signed. If SmartScreen shows a warning,
 choose **More info** and then **Run anyway**.
 
-### macOS Gatekeeper
+### macOS Gatekeeper and forced installation
 
-The macOS builds are ad-hoc signed and not notarized. Gatekeeper may block the
-app on first launch. The included `Install.command` handles this by removing
-the quarantine flag and re-signing the bundle locally with `codesign`, which
-does not require an Apple Developer account. If Gatekeeper also blocks the
-script, open Terminal in the unzipped folder and run:
+The macOS builds are ad-hoc signed and not notarized, so Gatekeeper may block
+them on first launch. Depending on the macOS version, the message can be
+"cannot be opened because the developer cannot be verified" or
+"the app is damaged and can't be opened". Both are expected for an unsigned
+build; the app is not actually damaged.
+
+Unzip the download first. Do not run the app directly from the `.zip`.
+
+**Option A: use the included script (recommended)**
 
 ```bash
+cd ~/Downloads/Desktop-Pet-osx-arm64   # or the folder where you unzipped it
 bash Install.command
 ```
 
-Or, for an app already copied to `/Applications`:
+If Terminal cannot find the file, drag the unzipped folder into Terminal after
+typing `cd ` to fill in the path.
+
+**Option B: force it manually in Terminal**
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Desktop Pet.app"
-codesign --force --deep --sign - "/Applications/Desktop Pet.app"
+cd ~/Downloads/Desktop-Pet-osx-arm64
+xattr -cr "Desktop Pet.app"
+chmod +x "Desktop Pet.app/Contents/MacOS/DesktopPet"
+codesign --force --deep --sign - "Desktop Pet.app"
+open "Desktop Pet.app"
 ```
+
+What each command does:
+
+- `xattr -cr` removes the quarantine flag and any other extended attributes.
+- `chmod +x` restores the executable permission, in case the unzip tool lost it.
+- `codesign --force --deep --sign -` applies an ad-hoc signature locally. This
+  is the step Apple Silicon requires and it does not need a developer account.
+- `open` starts the app.
+
+If the app is already in `/Applications`, use the full path instead:
+
+```bash
+xattr -cr "/Applications/Desktop Pet.app"
+chmod +x "/Applications/Desktop Pet.app/Contents/MacOS/DesktopPet"
+codesign --force --deep --sign - "/Applications/Desktop Pet.app"
+open "/Applications/Desktop Pet.app"
+```
+
+**Option C: allow it from System Settings**
+
+1. Try to open the app once and let macOS show the warning.
+2. Open **System Settings → Privacy & Security**.
+3. Scroll down to the security section and click **Open Anyway** next to the
+   message about Desktop Pet.
+4. Confirm with your password or Touch ID.
+
+On macOS 13 and 14 you can also right-click the app in Finder, choose **Open**,
+and confirm. On recent macOS versions the System Settings route is more
+reliable.
+
+**If macOS still refuses to run it**
+
+Check that the signature and permissions are correct:
+
+```bash
+codesign --verify --deep --strict --verbose=2 "Desktop Pet.app"
+spctl --assess --type execute --verbose=4 "Desktop Pet.app"
+```
+
+`spctl` is expected to report `rejected` because the app is not notarized. The
+app can still run after the quarantine flag is removed.
+
+As a last resort, Gatekeeper can be disabled system-wide:
+
+```bash
+sudo spctl --master-disable
+```
+
+Open the app, then turn Gatekeeper back on:
+
+```bash
+sudo spctl --master-enable
+```
+
+Disabling Gatekeeper reduces the security of the whole system, so use it only
+if the options above fail and re-enable it immediately afterwards.
 
 The macOS app runs as a menu-bar utility (`LSUIElement`), so it has no Dock
 icon. Use the cat icon in the menu bar and choose **Exit** to quit.
