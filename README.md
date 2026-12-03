@@ -21,12 +21,24 @@ Prebuilt packages are published on the
 | System | Download | Install |
 | --- | --- | --- |
 | Windows 10/11 (x64) | [DesktopPet-win-x64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/DesktopPet-win-x64.zip) | Unzip the file and run `DesktopPet.exe`. |
-| macOS Apple Silicon (M1/M2/M3/M4) | [Desktop-Pet-osx-arm64.dmg](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-arm64.dmg) | Open the DMG, then drag **Desktop Pet** into **Applications**. |
-| macOS Intel | [Desktop-Pet-osx-x64.dmg](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-x64.dmg) | Open the DMG, then drag **Desktop Pet** into **Applications**. |
+| macOS Apple Silicon (M1/M2/M3/M4) | [Desktop-Pet-osx-arm64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-arm64.zip) | Unzip, then run `bash Install.command` once. |
+| macOS Intel | [Desktop-Pet-osx-x64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-x64.zip) | Unzip, then run `bash Install.command` once. |
 
 The Windows download is the lightweight WinForms build and is self-contained.
-The macOS downloads are self-contained app bundles and do not require the .NET
-runtime on the destination Mac.
+The macOS downloads are self-contained application bundles and do not require
+the .NET runtime on the destination Mac.
+
+The macOS zip contains `Desktop Pet.app`, `Install.command`, and a short
+`README.txt`. `Install.command` removes the quarantine flag, applies a local
+ad-hoc signature with the macOS `codesign` tool, and opens the app. This works
+without an Apple Developer account. You can also run the commands manually:
+
+```bash
+cd ~/Downloads/Desktop-Pet-osx-arm64   # or the folder where you unzipped it
+xattr -dr com.apple.quarantine "Desktop Pet.app"
+codesign --force --deep --sign - "Desktop Pet.app"
+open "Desktop Pet.app"
+```
 
 ### Windows SmartScreen
 
@@ -35,11 +47,21 @@ choose **More info** and then **Run anyway**.
 
 ### macOS Gatekeeper
 
-The macOS builds are ad-hoc signed but not notarized. If Gatekeeper blocks the
-app, either right-click the app and choose **Open**, or run:
+The macOS builds are ad-hoc signed and not notarized. Gatekeeper may block the
+app on first launch. The included `Install.command` handles this by removing
+the quarantine flag and re-signing the bundle locally with `codesign`, which
+does not require an Apple Developer account. If Gatekeeper also blocks the
+script, open Terminal in the unzipped folder and run:
+
+```bash
+bash Install.command
+```
+
+Or, for an app already copied to `/Applications`:
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/Desktop Pet.app"
+codesign --force --deep --sign - "/Applications/Desktop Pet.app"
 ```
 
 The macOS app runs as a menu-bar utility (`LSUIElement`), so it has no Dock
