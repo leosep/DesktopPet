@@ -13,6 +13,40 @@ This repository contains two implementations of the same idea:
 
 All user-facing strings, comments, and documentation are in English.
 
+## Download
+
+Prebuilt packages are published on the
+[GitHub Releases page](https://github.com/leosep/DesktopPet/releases/latest).
+
+| System | Download | Install |
+| --- | --- | --- |
+| Windows 10/11 (x64) | [DesktopPet-win-x64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/DesktopPet-win-x64.zip) | Unzip the file and run `DesktopPet.exe`. |
+| macOS Apple Silicon (M1/M2/M3/M4) | [Desktop-Pet-osx-arm64.dmg](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-arm64.dmg) | Open the DMG, then drag **Desktop Pet** into **Applications**. |
+| macOS Intel | [Desktop-Pet-osx-x64.dmg](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-x64.dmg) | Open the DMG, then drag **Desktop Pet** into **Applications**. |
+
+The Windows download is the lightweight WinForms build and is self-contained.
+The macOS downloads are self-contained app bundles and do not require the .NET
+runtime on the destination Mac.
+
+### Windows SmartScreen
+
+The Windows executable is not code-signed. If SmartScreen shows a warning,
+choose **More info** and then **Run anyway**.
+
+### macOS Gatekeeper
+
+The macOS builds are ad-hoc signed but not notarized. If Gatekeeper blocks the
+app, either right-click the app and choose **Open**, or run:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Desktop Pet.app"
+```
+
+The macOS app runs as a menu-bar utility (`LSUIElement`), so it has no Dock
+icon. Use the cat icon in the menu bar and choose **Exit** to quit.
+
+If no release is available yet, use the build-from-source instructions below.
+
 ## Features
 
 - Procedurally generated 48x48 pixel-art cat. No external sprite sheet is
