@@ -95,10 +95,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
+          extra=()
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            extra+=(--target "$GITHUB_SHA")
+          fi
           gh release create "$RELEASE_TAG" \
             artifacts/windows/DesktopPet-win-x64.zip \
             artifacts/macos/*.dmg \
             --repo "${{ github.repository }}" \
-            --target "$GITHUB_SHA" \
+            "${extra[@]}" \
             --title "Desktop Pet $RELEASE_TAG" \
             --generate-notes
