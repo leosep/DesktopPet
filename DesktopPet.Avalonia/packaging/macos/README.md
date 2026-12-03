@@ -34,11 +34,22 @@ The app is ad-hoc signed, not notarized. It has no Apple Developer ID
 signature, so Gatekeeper may warn the first time it is opened. This is expected
 without an Apple Developer account.
 
-## Gatekeeper and forced installation
+## Gatekeeper
 
-The app is not notarized, so macOS may say that the developer cannot be
-verified or that the app is damaged. Unzip it first, then force a local ad-hoc
-signature:
+The app is not notarized, so macOS blocks it on the first launch. This is
+expected and the app is not damaged. The first launch can be allowed from the
+graphical interface:
+
+1. Double-click **Desktop Pet.app** once and click **Done** on the warning.
+2. Open the Apple menu → **System Settings** → **Privacy & Security**.
+3. Scroll down and click **Open Anyway** next to the Desktop Pet message.
+4. Confirm with Touch ID or the account password, then click **Open**.
+
+On macOS 13 and 14 you can also right-click the app in Finder, choose
+**Open**, and confirm.
+
+Only if macOS says **“the app is damaged and can't be opened”**, re-apply the
+signature from Terminal:
 
 ```bash
 cd "dist"
@@ -51,9 +62,6 @@ open "Desktop Pet.app"
 If the app is in `/Applications`, use
 `/Applications/Desktop Pet.app` in the commands above.
 
-You can also try to open the app once and then allow it from
-**System Settings → Privacy & Security → Open Anyway**.
-
 As a last resort only, Gatekeeper can be disabled temporarily:
 
 ```bash
@@ -62,8 +70,8 @@ sudo spctl --master-disable
 sudo spctl --master-enable
 ```
 
-Disabling Gatekeeper lowers system security. Prefer the `xattr`/`codesign`
-commands or the **Open Anyway** button.
+Disabling Gatekeeper lowers system security. Prefer the **Open Anyway** button
+or the `xattr`/`codesign` commands.
 
 ## No Dock icon
 

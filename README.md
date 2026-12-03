@@ -21,69 +21,58 @@ Prebuilt packages are published on the
 | System | Download | Install |
 | --- | --- | --- |
 | Windows 10/11 (x64) | [DesktopPet-win-x64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/DesktopPet-win-x64.zip) | Unzip the file and run `DesktopPet.exe`. |
-| macOS Apple Silicon (M1/M2/M3/M4) | [Desktop-Pet-osx-arm64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-arm64.zip) | Unzip, then run `bash Install.command` once. |
-| macOS Intel | [Desktop-Pet-osx-x64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-x64.zip) | Unzip, then run `bash Install.command` once. |
+| macOS Apple Silicon (M1/M2/M3/M4) | [Desktop-Pet-osx-arm64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-arm64.zip) | Unzip, drag to **Applications**, then click **Open Anyway** in System Settings if macOS asks. |
+| macOS Intel | [Desktop-Pet-osx-x64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-x64.zip) | Unzip, drag to **Applications**, then click **Open Anyway** in System Settings if macOS asks. |
 
 The Windows download is the lightweight WinForms build and is self-contained.
 The macOS downloads are self-contained application bundles and do not require
 the .NET runtime on the destination Mac.
-
-The macOS zip contains `Desktop Pet.app`, `Install.command`, and a short
-`README.txt`. `Install.command` removes the quarantine flag, restores the
-executable permission, applies a local ad-hoc signature with the macOS
-`codesign` tool, and opens the app. This works without an Apple Developer
-account. You can also run the commands manually:
-
-```bash
-cd ~/Downloads/Desktop-Pet-osx-arm64   # or the folder where you unzipped it
-xattr -cr "Desktop Pet.app"
-chmod +x "Desktop Pet.app/Contents/MacOS/DesktopPet"
-codesign --force --deep --sign - "Desktop Pet.app"
-open "Desktop Pet.app"
-```
 
 ### Windows SmartScreen
 
 The Windows executable is not code-signed. If SmartScreen shows a warning,
 choose **More info** and then **Run anyway**.
 
-### macOS Gatekeeper and forced installation
+### Install on macOS (graphical steps)
 
-The macOS builds are ad-hoc signed and not notarized, so Gatekeeper may block
-them on first launch. Depending on the macOS version, the message can be
-"cannot be opened because the developer cannot be verified" or
-"the app is damaged and can't be opened". Both are expected for an unsigned
-build; the app is not actually damaged.
+The macOS builds are ad-hoc signed and not notarized. macOS blocks them the
+first time, so it shows a warning. This is expected and the app is not
+damaged. No Terminal is needed.
 
-Unzip the download first. Do not run the app directly from the `.zip`.
+1. Double-click the downloaded `.zip` to extract it.
+2. Drag **Desktop Pet.app** into the **Applications** folder.
+3. Open **Applications** and double-click **Desktop Pet**. macOS shows a
+   warning; click **Done**.
+4. Open the Apple menu → **System Settings** → **Privacy & Security**.
+5. Scroll down to the security section.
+6. Next to the message about Desktop Pet, click **Open Anyway**.
+7. Confirm with Touch ID or your password, then click **Open**.
 
-**Option A: use the included script (recommended)**
+On macOS 13 and 14 you can instead right-click the app in Finder, choose
+**Open**, and confirm. On recent macOS versions the System Settings route is
+the reliable one.
+
+After this confirmation, the app starts normally. It runs as a menu-bar
+utility (`LSUIElement`), so it has no Dock icon. Use the cat icon in the menu
+bar and choose **Exit** to quit.
+
+The zip also contains `Install.command` and `README.txt`. `Install.command` is
+optional; double-clicking it opens Terminal and performs the same local
+signature fix automatically for users who prefer that.
+
+### macOS troubleshooting (advanced)
+
+Only if macOS says **“the app is damaged and can't be opened”**, or the app
+does not start after the graphical steps, the signature or permissions did not
+survive the download. This is the one case that needs Terminal:
 
 ```bash
 cd ~/Downloads/Desktop-Pet-osx-arm64   # or the folder where you unzipped it
-bash Install.command
-```
-
-If Terminal cannot find the file, drag the unzipped folder into Terminal after
-typing `cd ` to fill in the path.
-
-**Option B: force it manually in Terminal**
-
-```bash
-cd ~/Downloads/Desktop-Pet-osx-arm64
 xattr -cr "Desktop Pet.app"
 chmod +x "Desktop Pet.app/Contents/MacOS/DesktopPet"
 codesign --force --deep --sign - "Desktop Pet.app"
 open "Desktop Pet.app"
 ```
-
-What each command does:
-
-- `xattr -cr` removes the quarantine flag and any other extended attributes.
-- `chmod +x` restores the executable permission, in case the unzip tool lost it.
-- `codesign --force --deep --sign -` applies an ad-hoc signature locally. This
-  is the step Apple Silicon requires and it does not need a developer account.
-- `open` starts the app.
 
 If the app is already in `/Applications`, use the full path instead:
 
@@ -94,21 +83,15 @@ codesign --force --deep --sign - "/Applications/Desktop Pet.app"
 open "/Applications/Desktop Pet.app"
 ```
 
-**Option C: allow it from System Settings**
+What each command does:
 
-1. Try to open the app once and let macOS show the warning.
-2. Open **System Settings → Privacy & Security**.
-3. Scroll down to the security section and click **Open Anyway** next to the
-   message about Desktop Pet.
-4. Confirm with your password or Touch ID.
+- `xattr -cr` removes the quarantine flag and any other extended attributes.
+- `chmod +x` restores the executable permission, in case the unzip tool lost it.
+- `codesign --force --deep --sign -` applies an ad-hoc signature locally. This
+  is the step Apple Silicon requires and it does not need a developer account.
+- `open` starts the app.
 
-On macOS 13 and 14 you can also right-click the app in Finder, choose **Open**,
-and confirm. On recent macOS versions the System Settings route is more
-reliable.
-
-**If macOS still refuses to run it**
-
-Check that the signature and permissions are correct:
+Check the result with:
 
 ```bash
 codesign --verify --deep --strict --verbose=2 "Desktop Pet.app"
@@ -132,11 +115,6 @@ sudo spctl --master-enable
 
 Disabling Gatekeeper reduces the security of the whole system, so use it only
 if the options above fail and re-enable it immediately afterwards.
-
-The macOS app runs as a menu-bar utility (`LSUIElement`), so it has no Dock
-icon. Use the cat icon in the menu bar and choose **Exit** to quit.
-
-If no release is available yet, use the build-from-source instructions below.
 
 ## Features
 
