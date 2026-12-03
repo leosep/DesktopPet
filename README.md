@@ -13,6 +13,13 @@ This repository contains two implementations of the same idea:
 
 All user-facing strings, comments, and documentation are in English.
 
+## The real cat
+
+This project is a small tribute to my own cat: the fluffy black and brown cat
+with the white chest and paws that inspired the pixel-art sprite.
+
+<img src="docs/my-cat.jpg" alt="My cat lying on a gray sofa" width="520">
+
 ## Download
 
 Prebuilt packages are published on the
@@ -275,6 +282,8 @@ Developer ID Application certificate, and notarization with `notarytool`.
 │       ├── build-macos.sh
 │       └── README.md
 │
+├── docs/
+│   └── my-cat.jpg                      Photo of the real cat
 ├── Sprites/                            Optional art reference image
 ├── README.md
 └── .gitignore
