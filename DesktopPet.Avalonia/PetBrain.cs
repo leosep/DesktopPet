@@ -21,6 +21,10 @@ internal sealed class PetBrain
     private const double RunSpeed = 205.0;
     private const double PounceDuration = 0.52;
 
+    // Offset from the window's top-left corner to the cat's visual center.
+    private const int CenterOffsetX = WindowSize / 2;
+    private const int CenterOffsetY = (WindowSize / 2) + 4;
+
     private readonly Random _random = new();
     private readonly Func<PixelPoint, PixelRect> _workingAreaFor;
 
@@ -76,7 +80,7 @@ internal sealed class PetBrain
 
     public bool IsDragging => _dragging;
 
-    private Point CatCenter => new(_position.X + (WindowSize / 2.0), _position.Y + (WindowSize / 2.0) + 4.0);
+    private Point CatCenter => new(_position.X + CenterOffsetX, _position.Y + CenterOffsetY);
 
     public void Update(PixelPoint cursor, double deltaSeconds)
     {
@@ -153,18 +157,24 @@ internal sealed class PetBrain
             SetState(PetState.Sleep);
         }
 
+        // The cat cannot leave its monitor's working area, so chase the nearest
+        // point it can reach. Otherwise it would walk against the edge forever
+        // when the cursor is over the taskbar or on another monitor.
+        Point chaseTarget = ClampToReachable(cursorPoint, WorkingAreaFor(center));
+        double chaseDistance = Distance(center, chaseTarget);
+
         switch (_state)
         {
             case PetState.Idle:
-                UpdateIdle(dt, cursorPoint, center, distanceToCursor);
+                UpdateIdle(dt, chaseTarget, center, chaseDistance);
                 break;
 
             case PetState.Walk:
-                UpdateWalk(dt, cursorPoint);
+                UpdateWalk(dt, chaseTarget);
                 break;
 
             case PetState.RunChase:
-                UpdateRunChase(dt, cursorPoint, distanceToCursor);
+                UpdateRunChase(dt, chaseTarget, chaseDistance);
                 break;
 
             case PetState.Pounce:
@@ -193,7 +203,8 @@ internal sealed class PetBrain
 
     public void SetMode(PetMode mode)
     {
-        if (_mode == mode)
+        // Sleep can be requested again while the cat is awake after a scare.
+        if (_mode == mode && (mode != PetMode.Sleep || _state == PetState.Sleep))
         {
             return;
         }
@@ -213,7 +224,7 @@ internal sealed class PetBrain
         {
             SetState(PetState.Idle);
         }
-        else if (mode == PetMode.FreeRoam && _state == PetState.Walk)
+        else if (mode == PetMode.FreeRoam && (_state == PetState.Walk || _state == PetState.RunChase))
         {
             SetState(PetState.Idle);
         }
@@ -322,13 +333,20 @@ internal sealed class PetBrain
             return;
         }
 
-        if (_mode == PetMode.FreeRoam)
+        _decisionTimer -= dt;
+        if (_decisionTimer > 0.0)
         {
-            _decisionTimer -= dt;
-            if (_decisionTimer <= 0.0)
-            {
-                ChooseFreeAction(center);
-            }
+            return;
+        }
+
+        if (_mode == PetMode.Sleep)
+        {
+            // Something woke the cat up; settle down again.
+            SetState(PetState.Sleep);
+        }
+        else
+        {
+            ChooseFreeAction(center);
         }
     }
 
@@ -436,17 +454,25 @@ internal sealed class PetBrain
     private Point PickWanderTarget(Point center)
     {
         PixelRect area = WorkingAreaFor(center);
-        int minX = area.X;
-        int maxX = Math.Max(minX, area.Right - WindowSize);
-        int minY = area.Y;
-        int maxY = Math.Max(minY, area.Bottom - WindowSize);
-
-        float x = minX + (float)(_random.NextDouble() * Math.Max(1, maxX - minX));
+        float x = area.X + (float)(_random.NextDouble() * area.Width);
         int verticalWindow = Math.Max(24, Math.Min(180, area.Height / 3));
         float y = (float)center.Y - verticalWindow + (float)(_random.NextDouble() * verticalWindow * 2.0);
-        y = Math.Clamp(y, minY, maxY);
 
-        return new Point(x, y);
+        return ClampToReachable(new Point(x, y), area);
+    }
+
+    /// <summary>
+    /// Moves a point to the nearest position the cat's center can occupy while
+    /// the whole window stays inside <paramref name="area"/>.
+    /// </summary>
+    private static Point ClampToReachable(Point point, PixelRect area)
+    {
+        int minX = area.X + CenterOffsetX;
+        int maxX = Math.Max(minX, area.Right - WindowSize + CenterOffsetX);
+        int minY = area.Y + CenterOffsetY;
+        int maxY = Math.Max(minY, area.Bottom - WindowSize + CenterOffsetY);
+
+        return new Point(Math.Clamp(point.X, minX, maxX), Math.Clamp(point.Y, minY, maxY));
     }
 
     private void StartPounce(Point cursor)

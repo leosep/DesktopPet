@@ -17,15 +17,58 @@ internal static class Program
             return;
         }
 
-        using var mutex = new Mutex(initiallyOwned: true, MutexName, out bool createdNew);
-        if (!createdNew)
+        using Mutex? mutex = AcquireSingleInstance();
+        if (mutex is null)
         {
             return;
         }
 
-        ApplicationConfiguration.Initialize();
+        AppDomain.CurrentDomain.UnhandledException += static (_, e) =>
+            ErrorLog.Write("Unhandled exception", e.ExceptionObject as Exception);
 
-        using var form = new PetForm();
-        Application.Run(form);
+        // A failure in one tick or click should not close the pet or show the
+        // default WinForms error dialog.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += static (_, e) =>
+            ErrorLog.Write("UI exception", e.Exception);
+
+        try
+        {
+            ApplicationConfiguration.Initialize();
+
+            using var form = new PetForm();
+            Application.Run(form);
+        }
+        catch (Exception exception)
+        {
+            ErrorLog.Write("Fatal error", exception);
+            MessageBox.Show(
+                $"Desktop Pet could not continue.\n\n{exception.Message}\n\nDetails: {ErrorLog.FilePath}",
+                "Desktop Pet",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+            Environment.ExitCode = 1;
+        }
+    }
+
+    private static Mutex? AcquireSingleInstance()
+    {
+        try
+        {
+            Mutex mutex = new(initiallyOwned: true, MutexName, out bool createdNew);
+            if (createdNew)
+            {
+                return mutex;
+            }
+
+            mutex.Dispose();
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The mutex belongs to an instance running with other privileges,
+            // for example one started as administrator.
+            return null;
+        }
     }
 }

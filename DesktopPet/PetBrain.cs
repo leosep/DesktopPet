@@ -22,6 +22,10 @@ internal sealed class PetBrain
     private const double RunSpeed = 205.0;
     private const double PounceDuration = 0.52;
 
+    // Offset from the window's top-left corner to the cat's visual center.
+    private const int CenterOffsetX = WindowSize / 2;
+    private const int CenterOffsetY = (WindowSize / 2) + 4;
+
     private readonly Random _random = new();
 
     private PointF _position;
@@ -49,11 +53,11 @@ internal sealed class PetBrain
     private bool _hasCursor;
     private bool _dragging;
 
-    public PetBrain(Point startLocation)
+    public PetBrain(Point startLocation, Point initialCursor)
     {
         _position = new PointF(startLocation.X, startLocation.Y);
         _decisionTimer = 1.5;
-        _lastCursor = Cursor.Position;
+        _lastCursor = initialCursor;
         _hasCursor = true;
         ClampToScreen();
     }
@@ -72,7 +76,7 @@ internal sealed class PetBrain
 
     public bool IsDragging => _dragging;
 
-    private PointF CatCenter => new(_position.X + (WindowSize / 2f), _position.Y + (WindowSize / 2f) + 4f);
+    private PointF CatCenter => new(_position.X + CenterOffsetX, _position.Y + CenterOffsetY);
 
     public void Update(Point cursor, double deltaSeconds)
     {
@@ -148,18 +152,24 @@ internal sealed class PetBrain
             SetState(PetState.Sleep);
         }
 
+        // The cat cannot leave its monitor's working area, so chase the nearest
+        // point it can reach. Otherwise it would walk against the edge forever
+        // when the cursor is over the taskbar or on another monitor.
+        PointF chaseTarget = ClampToReachable(cursor, WorkingAreaFor(center));
+        double chaseDistance = Distance(center, chaseTarget);
+
         switch (_state)
         {
             case PetState.Idle:
-                UpdateIdle(dt, cursor, center, distanceToCursor);
+                UpdateIdle(dt, chaseTarget, center, chaseDistance);
                 break;
 
             case PetState.Walk:
-                UpdateWalk(dt, cursor);
+                UpdateWalk(dt, chaseTarget);
                 break;
 
             case PetState.RunChase:
-                UpdateRunChase(dt, cursor, distanceToCursor);
+                UpdateRunChase(dt, chaseTarget, chaseDistance);
                 break;
 
             case PetState.Pounce:
@@ -188,7 +198,8 @@ internal sealed class PetBrain
 
     public void SetMode(PetMode mode)
     {
-        if (_mode == mode)
+        // Sleep can be requested again while the cat is awake after a scare.
+        if (_mode == mode && (mode != PetMode.Sleep || _state == PetState.Sleep))
         {
             return;
         }
@@ -208,7 +219,7 @@ internal sealed class PetBrain
         {
             SetState(PetState.Idle);
         }
-        else if (mode == PetMode.FreeRoam && _state == PetState.Walk)
+        else if (mode == PetMode.FreeRoam && (_state == PetState.Walk || _state == PetState.RunChase))
         {
             SetState(PetState.Idle);
         }
@@ -293,7 +304,7 @@ internal sealed class PetBrain
         }
     }
 
-    private void UpdateIdle(float dt, Point cursor, PointF center, double distanceToCursor)
+    private void UpdateIdle(float dt, PointF cursor, PointF center, double distanceToCursor)
     {
         if (_mode == PetMode.Chase)
         {
@@ -317,17 +328,24 @@ internal sealed class PetBrain
             return;
         }
 
-        if (_mode == PetMode.FreeRoam)
+        _decisionTimer -= dt;
+        if (_decisionTimer > 0.0)
         {
-            _decisionTimer -= dt;
-            if (_decisionTimer <= 0.0)
-            {
-                ChooseFreeAction(center);
-            }
+            return;
+        }
+
+        if (_mode == PetMode.Sleep)
+        {
+            // Something woke the cat up; settle down again.
+            SetState(PetState.Sleep);
+        }
+        else
+        {
+            ChooseFreeAction(center);
         }
     }
 
-    private void UpdateWalk(float dt, Point cursor)
+    private void UpdateWalk(float dt, PointF cursor)
     {
         PointF target;
         double speed;
@@ -367,7 +385,7 @@ internal sealed class PetBrain
         }
     }
 
-    private void UpdateRunChase(float dt, Point cursor, double distanceToCursor)
+    private void UpdateRunChase(float dt, PointF cursor, double distanceToCursor)
     {
         if (distanceToCursor < RunDistance - 45.0)
         {
@@ -431,20 +449,28 @@ internal sealed class PetBrain
     private PointF PickWanderTarget(PointF center)
     {
         Rectangle area = WorkingAreaFor(center);
-        int minX = area.Left;
-        int maxX = Math.Max(minX, area.Right - WindowSize);
-        int minY = area.Top;
-        int maxY = Math.Max(minY, area.Bottom - WindowSize);
-
-        float x = minX + (float)(_random.NextDouble() * Math.Max(1, maxX - minX));
+        float x = area.Left + (float)(_random.NextDouble() * area.Width);
         int verticalWindow = Math.Max(24, Math.Min(180, area.Height / 3));
         float y = center.Y - verticalWindow + (float)(_random.NextDouble() * verticalWindow * 2.0);
-        y = Math.Clamp(y, minY, maxY);
 
-        return new PointF(x, y);
+        return ClampToReachable(new PointF(x, y), area);
     }
 
-    private void StartPounce(Point cursor)
+    /// <summary>
+    /// Moves a point to the nearest position the cat's center can occupy while
+    /// the whole window stays inside <paramref name="area"/>.
+    /// </summary>
+    private static PointF ClampToReachable(PointF point, Rectangle area)
+    {
+        int minX = area.Left + CenterOffsetX;
+        int maxX = Math.Max(minX, area.Right - WindowSize + CenterOffsetX);
+        int minY = area.Top + CenterOffsetY;
+        int maxY = Math.Max(minY, area.Bottom - WindowSize + CenterOffsetY);
+
+        return new PointF(Math.Clamp(point.X, minX, maxX), Math.Clamp(point.Y, minY, maxY));
+    }
+
+    private void StartPounce(PointF cursor)
     {
         PointF center = CatCenter;
         float dx = cursor.X - center.X;
@@ -503,7 +529,7 @@ internal sealed class PetBrain
         }
     }
 
-    private void FaceTowards(Point cursor, PointF center)
+    private void FaceTowards(PointF cursor, PointF center)
     {
         if (cursor.X < center.X - 4f)
         {
@@ -601,13 +627,6 @@ internal sealed class PetBrain
         }
 
         return area;
-    }
-
-    private static double Distance(PointF a, Point b)
-    {
-        double dx = a.X - b.X;
-        double dy = a.Y - b.Y;
-        return Math.Sqrt((dx * dx) + (dy * dy));
     }
 
     private static double Distance(PointF a, PointF b)

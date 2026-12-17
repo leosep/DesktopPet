@@ -123,6 +123,16 @@ sudo spctl --master-enable
 Disabling Gatekeeper reduces the security of the whole system, so use it only
 if the options above fail and re-enable it immediately afterwards.
 
+### Error log
+
+Desktop Pet keeps running after an unexpected error and records it in a small
+log file. Attach it when reporting a problem:
+
+- Windows: `%LOCALAPPDATA%\DesktopPet\error.log`
+- Avalonia version on macOS:
+  `~/Library/Application Support/DesktopPet/error-avalonia.log`
+- Avalonia version on Windows: `%LOCALAPPDATA%\DesktopPet\error-avalonia.log`
+
 ## Features
 
 - Procedurally generated 48x48 pixel-art cat. No external sprite sheet is
@@ -261,6 +271,7 @@ Developer ID Application certificate, and notarization with `notarytool`.
 │   ├── SpriteCatalog.cs                Maps states to clips
 │   ├── AnimationClip.cs                Right/left frame storage
 │   ├── PixelCanvas.cs                  Software pixel rasterizer
+│   ├── ErrorLog.cs                     Best-effort error log file
 │   └── NativeMethods.cs                Win32 cursor/window/icon helpers
 │
 ├── DesktopPet.Avalonia/                Cross-platform Avalonia implementation
@@ -276,6 +287,7 @@ Developer ID Application certificate, and notarization with `notarytool`.
 │   ├── AnimationClip.cs
 │   ├── PixelCanvas.cs
 │   ├── GlobalCursor.cs                 Windows/macOS cursor position
+│   ├── ErrorLog.cs
 │   ├── app.manifest                    Windows DPI awareness
 │   └── packaging/macos/
 │       ├── Info.plist

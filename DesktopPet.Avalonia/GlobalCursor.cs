@@ -73,6 +73,7 @@ internal static class WindowsNative
         uint flags);
 
     private const int GwlExStyle = -20;
+    private const int WsExTopmost = 0x00000008;
     private const int WsExToolWindow = 0x00000080;
     private const int WsExNoActivate = 0x08000000;
 
@@ -99,6 +100,18 @@ internal static class WindowsNative
             0,
             0,
             SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
+    }
+
+    /// <summary>
+    /// Restores the topmost style if another program removed it. Does nothing
+    /// otherwise, so the pet never fights with other topmost windows.
+    /// </summary>
+    public static void EnsureTopmost(IntPtr window)
+    {
+        if ((GetWindowLong(window, GwlExStyle) & WsExTopmost) == 0)
+        {
+            SetTopmost(window);
+        }
     }
 
     public static bool TryGetCursorPosition(out PixelPoint point)

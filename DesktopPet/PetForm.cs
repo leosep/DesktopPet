@@ -33,6 +33,8 @@ internal sealed class PetForm : Form
     private int _lastDrawnFrame = -1;
     private bool _lastDrawnFlip;
     private Point _lastDrawnLocation = new(int.MinValue, int.MinValue);
+    private Point _lastCursor;
+    private long _lastTopmostCheckMs;
     private long _shownAtMs;
     private bool _trimmedWorkingSet;
 
@@ -66,7 +68,7 @@ internal sealed class PetForm : Form
         Point start = new(
             Math.Max(area.Left, area.Right - PetBrain.WindowSize - 96),
             Math.Max(area.Top, area.Bottom - PetBrain.WindowSize - 24));
-        _brain = new PetBrain(start);
+        _brain = new PetBrain(start, GetCursorPosition());
         Location = _brain.Location;
 
         _chaseItem = new ToolStripMenuItem("Chase cursor");
@@ -159,6 +161,14 @@ internal sealed class PetForm : Form
         base.WndProc(ref message);
     }
 
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        // The sprite is always drawn at 96x96 physical pixels, so ignore the
+        // size and position Windows suggests for the new monitor.
+        e.Cancel = true;
+        base.OnDpiChanged(e);
+    }
+
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         e.Graphics.Clear(TransparentColor);
@@ -206,7 +216,13 @@ internal sealed class PetForm : Form
             elapsed = _timer.Interval / 1000.0;
         }
 
-        _brain.Update(Cursor.Position, elapsed);
+        if (now - _lastTopmostCheckMs > 2000)
+        {
+            _lastTopmostCheckMs = now;
+            NativeMethods.EnsureTopmost(Handle);
+        }
+
+        _brain.Update(GetCursorPosition(), elapsed);
 
         if (!_dragging)
         {
@@ -248,7 +264,7 @@ internal sealed class PetForm : Form
         {
             _mouseDown = true;
             _dragging = false;
-            _dragStartCursor = Cursor.Position;
+            _dragStartCursor = GetCursorPosition();
             _dragStartWindow = Location;
             Capture = true;
         }
@@ -267,7 +283,14 @@ internal sealed class PetForm : Form
             return;
         }
 
-        Point cursor = Cursor.Position;
+        if ((e.Button & MouseButtons.Left) == 0)
+        {
+            // The button was released while another window had the input.
+            CancelPress();
+            return;
+        }
+
+        Point cursor = GetCursorPosition();
         Point delta = new(cursor.X - _dragStartCursor.X, cursor.Y - _dragStartCursor.Y);
 
         if (!_dragging && Math.Abs(delta.X) + Math.Abs(delta.Y) >= 4)
@@ -287,7 +310,7 @@ internal sealed class PetForm : Form
     {
         base.OnMouseUp(e);
 
-        if (e.Button != MouseButtons.Left)
+        if (e.Button != MouseButtons.Left || !_mouseDown)
         {
             return;
         }
@@ -297,10 +320,7 @@ internal sealed class PetForm : Form
 
         if (_dragging)
         {
-            _dragging = false;
-            _brain.SyncLocation(Location, clamp: true);
-            _brain.SetDragging(false);
-            Location = _brain.Location;
+            EndDrag();
         }
         else
         {
@@ -308,6 +328,54 @@ internal sealed class PetForm : Form
         }
 
         SyncMenuChecks();
+    }
+
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+
+        // Raised after a normal release too, when there is nothing to cancel.
+        if (!Capture)
+        {
+            CancelPress();
+        }
+    }
+
+    /// <summary>
+    /// Ends a press whose mouse-up never arrived (Alt+Tab, the lock screen, a
+    /// UAC prompt). Without this the cat would stay frozen in mid-drag.
+    /// </summary>
+    private void CancelPress()
+    {
+        _mouseDown = false;
+
+        if (_dragging)
+        {
+            EndDrag();
+            SyncMenuChecks();
+        }
+    }
+
+    private void EndDrag()
+    {
+        _dragging = false;
+        _brain.SyncLocation(Location, clamp: true);
+        _brain.SetDragging(false);
+        Location = _brain.Location;
+    }
+
+    /// <summary>
+    /// Reads the cursor, keeping the last known position when Windows denies
+    /// access to it (for example while the session is locked).
+    /// </summary>
+    private Point GetCursorPosition()
+    {
+        if (NativeMethods.GetCursorPos(out NativeMethods.POINT point))
+        {
+            _lastCursor = new Point(point.X, point.Y);
+        }
+
+        return _lastCursor;
     }
 
     private void ChaseItemOnClick(object? sender, EventArgs e)
@@ -336,7 +404,6 @@ internal sealed class PetForm : Form
 
     private void ExitItemOnClick(object? sender, EventArgs e)
     {
-        _notifyIcon.Visible = false;
         Close();
     }
 
@@ -353,11 +420,13 @@ internal sealed class PetForm : Form
         _sleepItem.Checked = _brain.Mode == PetMode.Sleep;
     }
 
-    protected override void OnFormClosing(FormClosingEventArgs e)
+    protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        // Not done in OnFormClosing: that also runs for a Windows shutdown that
+        // is later cancelled, which would leave a frozen pet with no tray icon.
         _timer.Stop();
         _notifyIcon.Visible = false;
-        base.OnFormClosing(e);
+        base.OnFormClosed(e);
     }
 
     protected override void Dispose(bool disposing)

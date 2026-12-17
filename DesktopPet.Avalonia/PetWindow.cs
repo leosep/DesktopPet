@@ -35,6 +35,8 @@ internal sealed class PetWindow : Window
     private readonly NativeMenuItem _traySleep;
 
     private long _lastTick;
+    private long _lastTopmostCheck;
+    private PixelRect _lastWorkingArea = new(0, 0, 1024, 768);
     private bool _mouseDown;
     private bool _dragging;
     private PixelPoint _dragStartCursor;
@@ -226,6 +228,13 @@ internal sealed class PetWindow : Window
             return;
         }
 
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            // The button was released while another window had the input.
+            CancelPress();
+            return;
+        }
+
         PixelPoint cursor = GlobalCursor.GetPosition(this);
         int dx = cursor.X - _dragStartCursor.X;
         int dy = cursor.Y - _dragStartCursor.Y;
@@ -248,7 +257,7 @@ internal sealed class PetWindow : Window
     {
         base.OnPointerReleased(e);
 
-        if (e.InitialPressMouseButton != MouseButton.Left)
+        if (e.InitialPressMouseButton != MouseButton.Left || !_mouseDown)
         {
             return;
         }
@@ -258,10 +267,7 @@ internal sealed class PetWindow : Window
 
         if (_dragging)
         {
-            _dragging = false;
-            _brain.SyncLocation(Position, clamp: true);
-            _brain.SetDragging(false);
-            Position = _brain.Location;
+            EndDrag();
         }
         else
         {
@@ -272,7 +278,52 @@ internal sealed class PetWindow : Window
         e.Handled = true;
     }
 
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+
+        // Raised after a normal release too, when there is nothing to cancel.
+        CancelPress();
+    }
+
+    /// <summary>
+    /// Ends a press whose release never arrived (app switch, lock screen,
+    /// system prompt). Without this the cat would stay frozen in mid-drag.
+    /// </summary>
+    private void CancelPress()
+    {
+        _mouseDown = false;
+
+        if (_dragging)
+        {
+            EndDrag();
+            SyncMenuChecks();
+        }
+    }
+
+    private void EndDrag()
+    {
+        _dragging = false;
+        _brain.SyncLocation(Position, clamp: true);
+        _brain.SetDragging(false);
+        Position = _brain.Location;
+    }
+
     private void TimerOnTick(object? sender, EventArgs e)
+    {
+        try
+        {
+            Tick();
+        }
+        catch (Exception exception)
+        {
+            // An exception that escapes a DispatcherTimer handler stops the
+            // timer, which would leave the cat frozen on screen.
+            ErrorLog.Write("Tick failed", exception);
+        }
+    }
+
+    private void Tick()
     {
         long now = Stopwatch.GetTimestamp();
         double elapsed = (now - _lastTick) / (double)Stopwatch.Frequency;
@@ -281,6 +332,14 @@ internal sealed class PetWindow : Window
         if (elapsed <= 0.0 || elapsed > 0.5)
         {
             elapsed = _timer.Interval.TotalSeconds;
+        }
+
+        if (OperatingSystem.IsWindows() &&
+            Stopwatch.GetElapsedTime(_lastTopmostCheck, now).TotalSeconds > 2.0 &&
+            TryGetPlatformHandle() is { } handle)
+        {
+            _lastTopmostCheck = now;
+            WindowsNative.EnsureTopmost(handle.Handle);
         }
 
         _brain.Update(GlobalCursor.GetPosition(this), elapsed);
@@ -393,15 +452,16 @@ internal sealed class PetWindow : Window
                 Screen? screen = screens.ScreenFromPoint(point) ?? screens.Primary;
                 if (screen is not null)
                 {
-                    return screen.WorkingArea;
+                    _lastWorkingArea = screen.WorkingArea;
                 }
             }
         }
         catch
         {
-            // The window manager may not expose screens before the first show.
+            // The window manager may not expose screens before the first show
+            // or while displays are being reconfigured.
         }
 
-        return new PixelRect(0, 0, 1024, 768);
+        return _lastWorkingArea;
     }
 }
