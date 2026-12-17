@@ -22,14 +22,15 @@ with the white chest and paws that inspired the pixel-art sprite.
 
 ## Download
 
-Prebuilt packages are published on the
-[GitHub Releases page](https://github.com/leosep/DesktopPet/releases/latest).
+Prebuilt packages are in the [`installers/`](installers) folder. The Windows
+package is version 1.0.1. The macOS packages are still version 1.0.0 and do not
+include the 1.0.1 fixes yet.
 
 | System | Download | Install |
 | --- | --- | --- |
-| Windows 10/11 (x64) | [DesktopPet-win-x64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/DesktopPet-win-x64.zip) | Unzip the file and run `DesktopPet.exe`. |
-| macOS Apple Silicon (M1/M2/M3/M4) | [Desktop-Pet-osx-arm64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-arm64.zip) | Unzip, drag to **Applications**, then click **Open Anyway** in System Settings if macOS asks. |
-| macOS Intel | [Desktop-Pet-osx-x64.zip](https://github.com/leosep/DesktopPet/releases/latest/download/Desktop-Pet-osx-x64.zip) | Unzip, drag to **Applications**, then click **Open Anyway** in System Settings if macOS asks. |
+| Windows 10/11 (x64) | [DesktopPet-win-x64.zip](https://github.com/leosep/DesktopPet/raw/main/installers/DesktopPet-win-x64.zip) | Unzip the file and run `DesktopPet.exe`. |
+| macOS Apple Silicon (M1/M2/M3/M4) | [Desktop-Pet-osx-arm64.zip](https://github.com/leosep/DesktopPet/raw/main/installers/Desktop-Pet-osx-arm64.zip) | Unzip, drag to **Applications**, then click **Open Anyway** in System Settings if macOS asks. |
+| macOS Intel | [Desktop-Pet-osx-x64.zip](https://github.com/leosep/DesktopPet/raw/main/installers/Desktop-Pet-osx-x64.zip) | Unzip, drag to **Applications**, then click **Open Anyway** in System Settings if macOS asks. |
 
 The Windows download is the lightweight WinForms build and is self-contained.
 The macOS downloads are self-contained application bundles and do not require
@@ -294,6 +295,7 @@ Developer ID Application certificate, and notarization with `notarytool`.
 │       ├── build-macos.sh
 │       └── README.md
 │
+├── installers/                         Prebuilt Windows and macOS packages
 ├── docs/
 │   └── my-cat.jpg                      Photo of the real cat
 ├── Sprites/                            Optional art reference image
